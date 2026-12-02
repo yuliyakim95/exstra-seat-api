@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Авиакомпания</title>
+</head>
+<body>
+    <h2>Бронирование Extra Seat</h2>
+    <input id="adult" placeholder="Имя взрослого">
+    <input id="child" placeholder="Имя ребенка">
+    <input id="row" type="number" placeholder="Номер ряда (1-5)">
+    <button onclick="bookRow()">Забронировать ряд</button>
+    <div id="result"></div>
+    <script>
+        async function bookRow() {
+            const response = await fetch("/book-row", {
+                method: "POST", 
+                headers: { "Content-Type": "application/json"}, 
+                body: JSON.stringify({
+                    adult_name: document.getElementById("adult").value,
+                    child_name: document.getElementById("child").value,
+                    row: Number(document.getElementById("row").value)
+                })
+            });
+            const data = await response.json();
+            document.getElementById("result").innerText = response.ok
+            ? "Забронировано:" +data.booking_seats.join(",")
+            : "Ошибка:" +data.detail;
+        }
+    </script>
+    
+</body>
+</html>

@@ -1,3 +1,4 @@
+from fastapi.responses import FileResponse
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
@@ -40,3 +41,7 @@ def book_entire_row(booking: BookingRequest):
         "passengers": [booking.adult_name, booking.child_name, "EXSTRA_SEAT"], 
         "booking_seats": row_seats
     } 
+
+@app.get("/")
+def home():
+    return FileResponse("index.html")
