@@ -4,43 +4,60 @@ from pydantic import BaseModel
 
 app = FastAPI(title="Exstra Seat Booking API")
 
-seats = {
-    "1A": True, "1B": True, "1C": True, 
-    "2A": True, "2B": True, "2C": True, 
-    "3A": True, "3B": True, "3C": True, 
-    "4A": True, "4B": False, "4C": True, 
-    "5A": True, "5B": True, "5C": True, 
-}
+STATUS_FREE =  "free"
+STATUS_HOLD = "hold"
+STATUS_BOOKED = "booked"
 
-class BookingRequest(BaseModel):
-    adult_name: str
-    child_name: str
-    row: int
+seats = {}
+for row in range(1,31):
+    for letter in ["A", "B", "C", "D", "E", "F"]:
+        seats[f"{row}{letter}"] = STATUS_FREE
+
+
 
 @app.get("/seats")
 def get_seats():
     return {"flight": "SU-100", "seats": seats}
 
-@app.post("/book-row")
-def book_entire_row(booking: BookingRequest):
-    row_seats = [f"{booking.row}A", f"{booking.row}B", f"{booking.row}C"]
+@app.post("/seats/{seat_id}/hold")
+def hold_seat(seat_id:str):
+    seat_id = seat_id.upper()
+    if seat_id not in seats:
+        raise HTTPException(
+            status_code=404, detail=f"Seat {seat_id} is not found"
+        )
+    if seats[seat_id] !=STATUS_FREE:
+        raise HTTPException(
+            status_code=409, detail=f"Seat {seat_id} is not available"
+        )
+    seats[seat_id] = STATUS_HOLD
+    return {"seat_id": seat_id, "status": seats[seat_id]}
 
-    if row_seats[0] not in seats:
-        raise HTTPException(status_code=404, detail="Такого ряда нет в самолете")
+@app.post("/seats/{seat_id}/book")
+def book_seat(seat_id: str):
+    seat_id = seat_id.upper()
+    if seat_id not in seats:
+          raise HTTPException(
+              status_code=404, detail=f"Seat {seat_id} is not found"
+          )
+    if seats[seat_id] !=STATUS_HOLD:
+        raise HTTPException(
+            status_code=409, detail=f"Seat {seat_id} is not available"
+        )
+    seats[seat_id] = STATUS_BOOKED
+    return {"seat_id": seat_id, "status": seats[seat_id]}
 
-    for seat in row_seats:
-        if not seats[seat]:
-            raise HTTPException(
-                status_code=400, 
-                detail=f"Ряд {booking.row}не подходит:место {seat} уже зянято!"
-            )    
-    for seat in row_seats:
-        seats[seat] = False
-    return {
-        "status": "confirmed",
-        "passengers": [booking.adult_name, booking.child_name, "EXSTRA_SEAT"], 
-        "booking_seats": row_seats
-    } 
+@app.post("/seats/{seat_id}/release")
+def release_seat(seat_id: str):
+    seat_id = seat_id.upper()
+    if seat_id not in seats:
+        raise HTTPException(status_code=404, detail=f"Seat {seat_id} is not found")
+    if seats[seat_id] != STATUS_HOLD:
+        raise HTTPException(
+            status_code=409, detail=f"Seat {seat_id} is not hold"
+        )
+    seats[seat_id] = STATUS_FREE
+    return {"seat_id": seat_id, "status": seats[seat_id]}
 
 @app.get("/")
 def home():

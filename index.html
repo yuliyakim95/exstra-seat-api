@@ -4,30 +4,82 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Авиакомпания</title>
+    <style>
+        .row { display: flex; gap: 6px; margin-bottom: 6px;}
+        .aisle { width: 20px; }
+        .seat { width: 42px; height: 36px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;}
+        .free { background-color: #a8e6cf;}
+        .hold { background-color: #ffd3b6;}
+        .booked { background-color: #ff8b94; cursor: not-allowed}
+    </style>
 </head>
 <body>
-    <h2>Бронирование Extra Seat</h2>
-    <input id="adult" placeholder="Имя взрослого">
-    <input id="child" placeholder="Имя ребенка">
-    <input id="row" type="number" placeholder="Номер ряда (1-5)">
-    <button onclick="bookRow()">Забронировать ряд</button>
-    <div id="result"></div>
+   <h2>Flight SU-100 - Seat Map</h2>
+   <p>Click: Free (green) &rarr; Hold (yellow) &rarr; Booked (red)</p>
+   <div id="result"></div>
+   <button onclick="confirmBooking()" style="margin: 10px 0; padding: 8px 16px; cursor: pointer;">
+     Confirm Booking
+   </button>
+    <br>
+    <div id="cabin"></div>
     <script>
-        async function bookRow() {
-            const response = await fetch("/book-row", {
-                method: "POST", 
-                headers: { "Content-Type": "application/json"}, 
-                body: JSON.stringify({
-                    adult_name: document.getElementById("adult").value,
-                    child_name: document.getElementById("child").value,
-                    row: Number(document.getElementById("row").value)
-                })
-            });
-            const data = await response.json();
-            document.getElementById("result").innerText = response.ok
-            ? "Забронировано:" +data.booking_seats.join(",")
-            : "Ошибка:" +data.detail;
+async function loadSeats() {
+    const res = await fetch("/seats");
+    const data = await res.json();
+    const cabin = document.getElementById("cabin");
+    cabin.innerHTML = "";
+
+    for (let row = 1; row <= 30; row++) {
+        const rowDiv = document.createElement("div");
+        rowDiv.className = "row";
+
+        for (const letter of ["A", "B", "C", "D", "E", "F"]) {
+            const seatID = `${row}${letter}`;
+            const status = data.seats[seatID];
+
+            const btn = document.createElement("button");
+            btn.innerText = seatID;
+            btn.className = `seat ${status}`;
+            btn.onclick = () => handleSeatClick(seatID, status);
+            rowDiv.appendChild(btn);
+
+            if (letter === "C") {
+                const aisle = document.createElement("div");
+                aisle.className = "aisle";
+                rowDiv.appendChild(aisle);
+            }
         }
+        cabin.appendChild(rowDiv);
+    }
+} 
+
+async function handleSeatClick(seatID, status) {
+    let action = "";
+    if (status === "free") action = "hold";
+    else if (status === "hold") action = "release";
+    else return;
+
+    const res = await fetch(`/seats/${seatID}/${action}`, { method: "POST"});
+    const data = await res.json();
+    document.getElementById("result"). innerText = res.ok
+      ? `Seat ${data.seat_id}: ${data.status}`
+      : `Error: ${data.detail}`;
+    loadSeats();  
+}
+async function confirmBooking() {
+    const holdButtons = document.querySelectorAll(".seat.hold");
+    if (holdButtons.length === 0) {
+        document.getElementById("result").innerText = "Select at least one seat first";
+        return;
+    }
+    for (const btn of holdButtons) {
+        const seatID = btn.innerText;
+        await fetch(`/seats/${seatID}/book`, { method: "POST"});
+    }
+    document.getElementById("result").innerText = `Booked ${holdButtons.length} seat(s)!`;
+    loadSeats();
+}
+loadSeats();
     </script>
     
 </body>
